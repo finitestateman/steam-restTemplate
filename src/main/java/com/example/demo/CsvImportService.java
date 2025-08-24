@@ -40,8 +40,10 @@ public class CsvImportService {
                 reader.readLine(); // Skip header
                 String line;
                 int count = 0;
+                long totalBytes = 0;
                 while ((line = reader.readLine()) != null) {
                     try {
+                        totalBytes += line.getBytes().length;
                         YourEntity entity = parseLineToEntity(line, sheetNo);
                         csvRowMapper.insert(entity);
                         count++;
@@ -50,6 +52,10 @@ public class CsvImportService {
                     }
                 }
                 System.out.println("Sheet " + sheetNo + ": Finished reading " + count + " lines.");
+                if (count > 0) {
+                    double avgBytes = (double) totalBytes / count;
+                    System.out.printf("Sheet %d: Total bytes = %d, Average bytes per line = %.2f%n", sheetNo, totalBytes, avgBytes);
+                }
             }
             return null;
         };
