@@ -5,7 +5,7 @@
 
 <mapper namespace="com.example.demo.mapper.CsvRowMapper">
     <insert id="insert" parameterType="com.example.demo.model.YourEntity">
-        INSERT INTO your_table (col_a, col_b)
-        VALUES (#{colA}, #{colB})
+        INSERT INTO people (no, first_name, last_name, gender, country, age, date, id, sheet_no)
+        VALUES (#{no}, #{firstName}, #{lastName}, #{gender}, #{country}, #{age}, #{date}, #{id}, #{sheetNo})
     </insert>
 </mapper>

@@ -22,36 +22,52 @@ public class CsvImportService {
     private final RestTemplate restTemplate;
     private final CsvRowMapper csvRowMapper;
 
-    @Transactional
     public void importCsvStreamAndSaveToDb() {
-        String url = "http://localhost:5169/xlsx/stream?xlsxPath=/tmp/xl/5000.xlsx&csvPath=/tmp/xl/5000.csv&sheet=Sheet1";
+        int sheetCount = 10; // 예시로 20개 시트
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(3); // 동시에 3개 제한
 
-        ResponseExtractor<Void> extractor = response -> {
+        for (int i = 1; i <= sheetCount; i++) {
+            final int sheetNo = i;
+            executor.submit(() -> fetchAndInsertSheet(sheetNo));
+        }
+        executor.shutdown();
+    }
+
+    private void fetchAndInsertSheet(int sheetNo) {
+        String url = String.format("http://localhost:5169/xlsx/stream?xlsxPath=/tmp/xl/MultiSheets.xlsx&csvPath=/tmp/xl/5000.csv&sheet=Sheet%d", sheetNo);
+        org.springframework.web.client.ResponseExtractor<Void> extractor = response -> {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.getBody()))) {
                 reader.readLine(); // Skip header
                 String line;
+                int count = 0;
                 while ((line = reader.readLine()) != null) {
-                    YourEntity entity = parseLineToEntity(line);
-                    csvRowMapper.insert(entity);  // MyBatis 매퍼 사용
+                    try {
+                        YourEntity entity = parseLineToEntity(line, sheetNo);
+                        csvRowMapper.insert(entity);
+                        count++;
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
                 }
+                System.out.println("Sheet " + sheetNo + ": Finished reading " + count + " lines.");
             }
             return null;
         };
-
         restTemplate.execute(url, HttpMethod.GET, null, extractor);
     }
 
-    private YourEntity parseLineToEntity(String line) {
+    private YourEntity parseLineToEntity(String line, int sheetNo) {
         String[] parts = line.split(",");
         return YourEntity.builder()
-                .no((parts[0] == null || parts[0].isEmpty()) ? null : Integer.valueOf(parts[0]))
+                .no((parts[0] == null || parts[0].isEmpty()) ? null : (int) Double.parseDouble(parts[0]))
                 .firstName(parts[1])
                 .lastName(parts[2])
                 .gender(parts[3])
                 .country(parts[4])
-                .age(Integer.valueOf(parts[5]))
+                .age((int) Double.parseDouble(parts[5]))
                 .date(LocalDate.parse(parts[6], DateTimeFormatter.ofPattern("dd/MM/yyyy")))
-                .id(Integer.valueOf(parts[7]))
+                .id((int) Double.parseDouble(parts[7]))
+                .sheetNo(sheetNo)
                 .build();
     }
 }

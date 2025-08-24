@@ -16,4 +16,5 @@ public class YourEntity {
     private Integer age;
     private LocalDate date;
     private Integer id;
+    private Integer sheetNo;
 }
