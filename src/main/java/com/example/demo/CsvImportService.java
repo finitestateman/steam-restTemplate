@@ -14,6 +14,12 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.springframework.scheduling.annotation.Async;
 
 @Service
 @RequiredArgsConstructor
@@ -22,16 +28,23 @@ public class CsvImportService {
     private final RestTemplate restTemplate;
     private final CsvRowMapper csvRowMapper;
 
-    public void importCsvStreamAndSaveToDb() {
-        int sheetCount = 10; // 예시로 20개 시트
-        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(3); // 동시에 3개 제한
+private static final int MAX_CONCURRENCY = 3;
+private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(MAX_CONCURRENCY);
 
-        for (int i = 1; i <= sheetCount; i++) {
-            final int sheetNo = i;
-            executor.submit(() -> fetchAndInsertSheet(sheetNo));
-        }
-        executor.shutdown();
+@Async
+public CompletableFuture<Void> importCsvStreamAndSaveToDb() {
+    int sheetCount = 10;
+    List<CompletableFuture<Void>> futures = new ArrayList<>();
+
+    for (int i = 1; i <= sheetCount; i++) {
+        final int sheetNo = i;
+        futures.add(CompletableFuture.runAsync(() -> fetchAndInsertSheet(sheetNo), EXECUTOR));
     }
+
+    return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+            .thenRun(() -> System.out.println("✅ 모든 시트 데이터 처리가 완료되었습니다."))
+            .thenApply(v -> null);
+}
 
     private void fetchAndInsertSheet(int sheetNo) {
         String url = String.format("http://localhost:5169/xlsx/stream?xlsxPath=/tmp/xl/MultiSheets.xlsx&csvPath=/tmp/xl/5000.csv&sheet=Sheet%d", sheetNo);
